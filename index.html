@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pharmacy Stock & Daily Sales Tracker</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --danger: #dc2626;
+      --info: #2563eb;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary); color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+    .conn-pill {
+      font-size: 0.74rem; padding: 3px 9px; border-radius: 999px; font-weight: 700;
+      background: rgba(255,255,255,0.2);
+    }
+    .conn-pill.ok { background: #16a34a; color: #fff; }
+    .conn-pill.err { background: #dc2626; color: #fff; }
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi .label { font-size: 0.82rem; color: var(--muted); }
+    .kpi .val { font-size: 1.55rem; font-weight: 700; margin-top: 6px; }
+    .kpi.risk .val { color: var(--danger); }
+    .kpi.profit .val { color: var(--primary); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab-btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 9px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px; margin-bottom: 16px; overflow-x: auto;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.94rem;
+    }
+    button.primary {
+      background: var(--primary); color: #fff; border: none; padding: 10px 18px;
+      border-radius: 7px; cursor: pointer; font-weight: 600; margin-top: 12px;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #fff; color: var(--text); border: 1px solid var(--border); padding: 10px 16px;
+      border-radius: 7px; cursor: pointer; font-weight: 600; margin-top: 12px;
+    }
+    button.sm {
+      padding: 4px 8px; font-size: 0.78rem; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer; font-weight: 600; white-space: nowrap;
+    }
+    button.sm:hover { background: #f8fafc; }
+    button.sm.edit { color: var(--info); border-color: #bfdbfe; }
+    button.sm.danger { color: var(--danger); border-color: #fecaca; }
+    .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f8fafc; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+    .batch-list { display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+    .batch-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+      font-size: 0.82rem;
+    }
+    .batch-item.empty { opacity: 0.65; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+    .b-EXPIRED { background: #fee2e2; color: #991b1b; }
+    .b-CRITICAL { background: #ffedd5; color: #9a3412; }
+    .b-ACTION { background: #fef3c7; color: #92400e; }
+    .b-RETURN_WINDOW { background: #dbeafe; color: #1e40af; }
+    .b-LOW { background: #fee2e2; color: #991b1b; }
+    .b-OK { background: #dcfce7; color: #166534; }
+    .status-box {
+      margin-top: 12px; padding: 10px 12px; border-radius: 7px; font-size: 0.88rem;
+      font-weight: 600; display: none;
+    }
+    .status-box.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .status-box.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff;
+      padding: 12px 18px; border-radius: 8px; display: none; max-width: 400px; z-index: 200;
+    }
+    .toast.err { background: var(--danger); }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+
+    /* Modal Dialog */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 150;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 480px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+    }
+    .modal h3 { margin: 0 0 14px; font-size: 1.08rem; }
+    .modal-fields { display: grid; gap: 11px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>
+      Smart Pharmacy — Stock & Daily Sales
+      <span id="connPill" class="conn-pill">Connecting...</span>
+    </h1>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span style="font-size:0.85rem;">Report Date:</span>
+      <input type="date" id="reportDate" style="width:auto; padding:5px 8px;" />
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="kpis">
+      <div class="kpi"><div class="label">Sales Revenue (Selected Day)</div><div class="val" id="kpiRev">₹0</div></div>
+      <div class="kpi profit"><div class="label">Gross Profit (MRP − PTR)</div><div class="val" id="kpiProfit">₹0</div></div>
+      <div class="kpi risk"><div class="label">Capital at Expiry Risk (90d)</div><div class="val" id="kpiRisk">₹0</div></div>
+      <div class="kpi"><div class="label">Low-Stock Medicines</div><div class="val" id="kpiLow">0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('sale', this)">1. Quick Daily Sale</button>
+      <button class="tab-btn" onclick="showTab('stock', this)">2. Add Stock / Batch</button>
+      <button class="tab-btn" onclick="showTab('alerts', this)">3. Expiry & Reorder Alerts</button>
+      <button class="tab-btn" onclick="showTab('inventory', this)">4. All Shelf Stock (<span id="invCount">0</span>)</button>
+    </div>
+
+    <!-- TAB 1: QUICK SALE -->
+    <div id="tab-sale" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Record Sale (Auto-FEFO)</h2>
+          <form id="saleForm">
+            <label for="saleProduct">Select Medicine</label>
+            <select id="saleProduct" required></select>
+            <div style="margin-top:12px;">
+              <label for="saleQty">Quantity Sold (Strips / Units)</label>
+              <input type="number" id="saleQty" min="1" value="1" required />
+            </div>
+            <button type="submit" class="primary">Record Sale</button>
+          </form>
+          <div id="saleStatus" class="status-box"></div>
+          <p class="muted" style="margin-top:12px;">
+            Automatically deducts from the earliest-expiring non-expired batch and blocks expired stock.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Sales Log (<span id="salesDateLabel"></span>)</h2>
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Medicine</th><th>Batch</th><th>Qty</th><th>Total</th><th></th></tr>
+            </thead>
+            <tbody id="todaySalesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: ADD STOCK -->
+    <div id="tab-stock" class="panel">
+      <div class="card">
+        <h2>Add Existing Stock or New Purchase Batch</h2>
+        <form id="stockForm">
+          <div class="form-grid">
+            <div><label>Brand Name *</label><input id="fBrand" placeholder="e.g. Dolo 650" required /></div>
+            <div><label>Salt / Composition</label><input id="fComp" placeholder="e.g. Paracetamol 650mg" /></div>
+            <div><label>Rack / Shelf Code</label><input id="fRack" placeholder="e.g. A-02" /></div>
+            <div><label>Batch No *</label><input id="fBatch" placeholder="e.g. DL2604" required /></div>
+            <div><label>Expiry Date *</label><input type="date" id="fExpiry" required /></div>
+            <div><label>Quantity (Strips/Units) *</label><input type="number" id="fQty" min="1" required /></div>
+            <div><label>MRP per Unit (₹) *</label><input type="number" id="fMrp" step="0.01" min="0" required /></div>
+            <div><label>PTR / Cost per Unit (₹) *</label><input type="number" id="fPtr" step="0.01" min="0" required /></div>
+            <div><label>Reorder Alert Level</label><input type="number" id="fReorder" min="0" value="20" /></div>
+          </div>
+          <button type="submit" class="primary">Save Stock Batch</button>
+        </form>
+        <div id="stockStatus" class="status-box"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ALERTS -->
+    <div id="tab-alerts" class="panel">
+      <div class="card">
+        <h2>Expiry Radar (Expired & Next 90 Days)</h2>
+        <table>
+          <thead>
+            <tr><th>Status</th><th>Medicine</th><th>Rack</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>PTR at Risk</th></tr>
+          </thead>
+          <tbody id="expiryBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Low-Stock Reorder List</h2>
+        <table>
+          <thead>
+            <tr><th>Medicine</th><th>Salt</th><th>Rack</th><th>Available</th><th>Reorder Level</th></tr>
+          </thead>
+          <tbody id="lowStockBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: INVENTORY (WITH RENAME, MODIFY, DELETE) -->
+    <div id="tab-inventory" class="panel">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+          <h2 style="margin:0;">All Shelf Stock (Edit / Rename / Delete)</h2>
+          <input id="invSearch" placeholder="Search brand, salt, or rack..." style="max-width:280px;" oninput="renderInventory()" />
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Medicine</th>
+              <th>Salt</th>
+              <th>Rack</th>
+              <th>Valid Stock</th>
+              <th>Batches (Edit / Delete)</th>
+              <th>Medicine Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RENAME / MODIFY MEDICINE -->
+  <div id="productModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>Rename / Modify Medicine</h3>
+      <form id="editProductForm" class="modal-fields">
+        <input type="hidden" id="epId" />
+        <div><label>Brand Name *</label><input id="epBrand" required /></div>
+        <div><label>Salt / Composition</label><input id="epComp" /></div>
+        <div><label>Rack / Shelf Code</label><input id="epRack" /></div>
+        <div><label>Reorder Alert Level</label><input type="number" id="epReorder" min="0" required /></div>
+        <div class="modal-footer">
+          <button type="button" class="secondary" onclick="closeModal('productModal')">Cancel</button>
+          <button type="submit" class="primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MODIFY BATCH -->
+  <div id="batchModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>Modify Stock Batch — <span id="ebProdName" class="muted"></span></h3>
+      <form id="editBatchForm" class="modal-fields">
+        <input type="hidden" id="ebId" />
+        <div><label>Batch No *</label><input id="ebBatchNo" required /></div>
+        <div><label>Expiry Date *</label><input type="date" id="ebExpiry" required /></div>
+        <div><label>Quantity Remaining *</label><input type="number" id="ebQty" min="0" required /></div>
+        <div class="grid-2">
+          <div><label>MRP (₹) *</label><input type="number" id="ebMrp" step="0.01" min="0" required /></div>
+          <div><label>PTR / Cost (₹) *</label><input type="number" id="ebPtr" step="0.01" min="0" required /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="secondary" onclick="closeModal('batchModal')">Cancel</button>
+          <button type="submit" class="primary">Update Batch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_BASE =
+      window.location.protocol === "file:" || window.location.port === "5500"
+        ? "http://127.0.0.1:8000"
+        : "";
+
+    let state = { products: [], expiry_alerts: [], low_stock: [], today_sales: [], summary: {} };
+    const reportDateInput = document.getElementById("reportDate");
+    reportDateInput.value = new Date().toISOString().slice(0, 10);
+    reportDateInput.addEventListener("change", loadDashboard);
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast" + (isError ? " err" : "");
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 5000);
+    }
+
+    function setBox(id, msg, isError = false) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.className = "status-box " + (isError ? "err" : "ok");
+    }
+
+    function setConnectionStatus(ok, text) {
+      const pill = document.getElementById("connPill");
+      pill.textContent = text;
+      pill.className = "conn-pill " + (ok ? "ok" : "err");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    async function apiFetch(path, options = {}) {
+      let res;
+      try {
+        res = await fetch(API_BASE + path, { cache: "no-store", ...options });
+      } catch {
+        setConnectionStatus(false, "Server Offline");
+        throw new Error("Cannot reach FastAPI at http://127.0.0.1:8000. Start Uvicorn inside pharmacy-tracker.");
+      }
+
+      const raw = await res.text();
+      let data = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch {}
+
+      if (!res.ok) {
+        let msg = `Request failed (${res.status})`;
+        if (Array.isArray(data.detail)) {
+          msg = data.detail.map(d => `${d.loc?.slice(-1)[0] || "field"}: ${d.msg}`).join(" | ");
+        } else if (typeof data.detail === "string") {
+          msg = data.detail;
+        }
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+
+      setConnectionStatus(true, "Connected");
+      return data;
+    }
+
+    function showTab(name, btn) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      if (btn) btn.classList.add("active");
+    }
+
+    async function loadDashboard() {
+      try {
+        const d = reportDateInput.value;
+        state = await apiFetch(`/api/dashboard?report_date=${encodeURIComponent(d)}`);
+
+        document.getElementById("salesDateLabel").textContent = state.report_date;
+        document.getElementById("invCount").textContent = state.products.length;
+        document.getElementById("kpiRev").textContent = `₹${state.summary.total_revenue.toFixed(2)}`;
+        document.getElementById("kpiProfit").textContent = `₹${state.summary.gross_profit.toFixed(2)}`;
+        document.getElementById("kpiRisk").textContent = `₹${state.summary.expiry_risk_value.toFixed(2)}`;
+        document.getElementById("kpiLow").textContent = state.summary.low_stock_count;
+
+        const sel = document.getElementById("saleProduct");
+        sel.innerHTML = state.products.length === 0
+          ? `<option value="">-- Add stock first in Tab 2 --</option>`
+          : state.products.map(p =>
+              `<option value="${p.id}">${esc(p.brand_name)} — Stock: ${p.valid_stock} ${p.rack_code ? `(Rack ${esc(p.rack_code)})` : ""}</option>`
+            ).join("");
+
+        const sb = document.getElementById("todaySalesBody");
+        sb.innerHTML = state.today_sales.length === 0
+          ? `<tr><td colspan="6" class="muted">No sales recorded for this date.</td></tr>`
+          : state.today_sales.map(s => `
+            <tr>
+              <td>${esc(s.time)}</td>
+              <td><strong>${esc(s.brand_name)}</strong></td>
+              <td>${esc(s.batch_no)}</td>
+              <td>${s.qty_sold}</td>
+              <td>₹${s.revenue.toFixed(2)}</td>
+              <td><button class="sm danger" onclick="undoSale(${s.id})">Undo</button></td>
+            </tr>
+          `).join("");
+
+        const eb = document.getElementById("expiryBody");
+        eb.innerHTML = state.expiry_alerts.length === 0
+          ? `<tr><td colspan="7" class="muted">No batches expiring within 90 days.</td></tr>`
+          : state.expiry_alerts.map(a => `
+            <tr>
+              <td><span class="badge b-${a.risk_level}">${a.risk_level.replace("_", " ")} (${a.days_left}d)</span></td>
+              <td><strong>${esc(a.brand_name)}</strong></td>
+              <td>${esc(a.rack_code || "-")}</td>
+              <td>${esc(a.batch_no)}</td>
+              <td>${esc(a.expiry_date)}</td>
+              <td>${a.qty_remaining}</td>
+              <td><strong>₹${a.capital_at_risk.toFixed(2)}</strong></td>
+            </tr>
+          `).join("");
+
+        const lb = document.getElementById("lowStockBody");
+        lb.innerHTML = state.low_stock.length === 0
+          ? `<tr><td colspan="5" class="muted">All medicines are above reorder levels.</td></tr>`
+          : state.low_stock.map(p => `
+            <tr>
+              <td><strong>${esc(p.brand_name)}</strong></td>
+              <td>${esc(p.composition || "-")}</td>
+              <td>${esc(p.rack_code || "-")}</td>
+              <td><span class="badge b-LOW">${p.valid_stock}</span></td>
+              <td>${p.reorder_level}</td>
+            </tr>
+          `).join("");
+
+        renderInventory();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderInventory() {
+      const q = document.getElementById("invSearch").value.trim().toLowerCase();
+      const filtered = state.products.filter(p =>
+        p.brand_name.toLowerCase().includes(q) ||
+        (p.composition || "").toLowerCase().includes(q) ||
+        (p.rack_code || "").toLowerCase().includes(q)
+      );
+      const ib = document.getElementById("inventoryBody");
+      ib.innerHTML = filtered.length === 0
+        ? `<tr><td colspan="6" class="muted">No matching medicines found.</td></tr>`
+        : filtered.map(p => {
+            const batchesHtml = p.batches.length === 0
+              ? `<span class="muted">No batches</span>`
+              : `<div class="batch-list">${p.batches.map(b => `
+                  <div class="batch-item ${b.qty_remaining === 0 ? "empty" : ""}">
+                    <span>
+                      <strong>${esc(b.batch_no)}</strong> · Qty: <strong>${b.qty_remaining}</strong> · Exp: ${esc(b.expiry_date)} · ₹${b.mrp}
+                    </span>
+                    <span class="actions">
+                      <button class="sm edit" onclick="openBatchModal(${p.id}, ${b.id})">Edit</button>
+                      <button class="sm danger" onclick="deleteBatch(${b.id})">Del</button>
+                    </span>
+                  </div>
+                `).join("")}</div>`;
+
+            return `
+              <tr>
+                <td><strong>${esc(p.brand_name)}</strong><div class="muted">Reorder ≤ ${p.reorder_level}</div></td>
+                <td>${esc(p.composition || "-")}</td>
+                <td>${esc(p.rack_code || "-")}</td>
+                <td><span class="badge ${p.is_low_stock ? "b-LOW" : "b-OK"}">${p.valid_stock}</span></td>
+                <td>${batchesHtml}</td>
+                <td>
+                  <div class="actions">
+                    <button class="sm" onclick="prefillBatch(${p.id})">+ Batch</button>
+                    <button class="sm edit" onclick="openProductModal(${p.id})">Rename / Edit</button>
+                    <button class="sm danger" onclick="deleteProduct(${p.id})">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join("");
+    }
+
+    function prefillBatch(productId) {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      document.getElementById("fBrand").value = p.brand_name;
+      document.getElementById("fComp").value = p.composition || "";
+      document.getElementById("fRack").value = p.rack_code || "";
+      document.getElementById("fReorder").value = p.reorder_level;
+      document.getElementById("fBatch").focus();
+      showTab("stock", document.querySelectorAll(".tab-btn")[1]);
+    }
+
+    // --- RENAME / MODIFY MEDICINE ---
+    function openProductModal(productId) {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      document.getElementById("epId").value = p.id;
+      document.getElementById("epBrand").value = p.brand_name;
+      document.getElementById("epComp").value = p.composition || "";
+      document.getElementById("epRack").value = p.rack_code || "";
+      document.getElementById("epReorder").value = p.reorder_level;
+      document.getElementById("productModal").classList.add("open");
+    }
+
+    document.getElementById("editProductForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const id = parseInt(document.getElementById("epId").value, 10);
+        const data = await apiFetch(`/api/products/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            brand_name: document.getElementById("epBrand").value.trim(),
+            composition: document.getElementById("epComp").value.trim(),
+            rack_code: document.getElementById("epRack").value.trim(),
+            reorder_level: parseInt(document.getElementById("epReorder").value || "20", 10),
+          }),
+        });
+        closeModal("productModal");
+        showToast(`Updated medicine: ${data.brand_name}`);
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    async function deleteProduct(productId) {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      if (!confirm(`Delete "${p.brand_name}" and all its batches?`)) return;
+
+      try {
+        await apiFetch(`/api/products/${productId}`, { method: "DELETE" });
+        showToast(`Deleted ${p.brand_name}`);
+        await loadDashboard();
+      } catch (err) {
+        if (err.status === 409 && confirm(err.message)) {
+          try {
+            await apiFetch(`/api/products/${productId}?force=true`, { method: "DELETE" });
+            showToast(`Force-deleted ${p.brand_name} and linked sales.`);
+            await loadDashboard();
+          } catch (err2) {
+            showToast(err2.message, true);
+          }
+        } else {
+          showToast(err.message, true);
+        }
+      }
+    }
+
+    // --- MODIFY / DELETE BATCH ---
+    function openBatchModal(productId, batchId) {
+      const p = state.products.find(x => x.id === productId);
+      const b = p?.batches.find(x => x.id === batchId);
+      if (!p || !b) return;
+      document.getElementById("ebProdName").textContent = p.brand_name;
+      document.getElementById("ebId").value = b.id;
+      document.getElementById("ebBatchNo").value = b.batch_no;
+      document.getElementById("ebExpiry").value = b.expiry_date;
+      document.getElementById("ebQty").value = b.qty_remaining;
+      document.getElementById("ebMrp").value = b.mrp;
+      document.getElementById("ebPtr").value = b.ptr;
+      document.getElementById("batchModal").classList.add("open");
+    }
+
+    document.getElementById("editBatchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const id = parseInt(document.getElementById("ebId").value, 10);
+        const data = await apiFetch(`/api/batches/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            batch_no: document.getElementById("ebBatchNo").value.trim(),
+            expiry_date: document.getElementById("ebExpiry").value,
+            qty_remaining: parseInt(document.getElementById("ebQty").value, 10),
+            mrp: parseFloat(document.getElementById("ebMrp").value),
+            ptr: parseFloat(document.getElementById("ebPtr").value),
+          }),
+        });
+        closeModal("batchModal");
+        showToast(`Updated batch ${data.batch_no}`);
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    async function deleteBatch(batchId) {
+      if (!confirm("Delete this stock batch?")) return;
+      try {
+        const data = await apiFetch(`/api/batches/${batchId}`, { method: "DELETE" });
+        showToast(`Deleted batch ${data.batch_no}`);
+        await loadDashboard();
+      } catch (err) {
+        if (err.status === 409 && confirm(err.message)) {
+          try {
+            const data = await apiFetch(`/api/batches/${batchId}?force=true`, { method: "DELETE" });
+            showToast(`Force-deleted batch ${data.batch_no} and linked sales.`);
+            await loadDashboard();
+          } catch (err2) {
+            showToast(err2.message, true);
+          }
+        } else {
+          showToast(err.message, true);
+        }
+      }
+    }
+
+    // --- ADD STOCK & RECORD SALE ---
+    document.getElementById("stockForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const payload = {
+          brand_name: document.getElementById("fBrand").value.trim(),
+          composition: document.getElementById("fComp").value.trim(),
+          rack_code: document.getElementById("fRack").value.trim(),
+          batch_no: document.getElementById("fBatch").value.trim(),
+          expiry_date: document.getElementById("fExpiry").value,
+          qty: parseInt(document.getElementById("fQty").value, 10),
+          mrp: parseFloat(document.getElementById("fMrp").value),
+          ptr: parseFloat(document.getElementById("fPtr").value),
+          reorder_level: parseInt(document.getElementById("fReorder").value || "20", 10),
+        };
+        const data = await apiFetch("/api/stock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        await loadDashboard();
+        const msg = `Saved ${data.brand_name} (Batch ${data.batch_no}) — Total medicines stored: ${state.products.length}`;
+        setBox("stockStatus", msg, false);
+        showToast(msg);
+        e.target.reset();
+        document.getElementById("fReorder").value = "20";
+      } catch (err) {
+        setBox("stockStatus", "Error: " + err.message, true);
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("saleForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const pid = parseInt(document.getElementById("saleProduct").value, 10);
+        if (!pid) return setBox("saleStatus", "Add stock first in Tab 2 before recording a sale.", true);
+        const data = await apiFetch("/api/sales", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product_id: pid,
+            qty: parseInt(document.getElementById("saleQty").value, 10),
+            sale_date: reportDateInput.value,
+          }),
+        });
+        const splitInfo = data.allocations.map(a => `${a.batch_no}: -${a.qty_deducted}`).join(", ");
+        const msg = `Sold ${data.qty_sold} × ${data.brand_name} (${splitInfo}) | ₹${data.revenue}`;
+        setBox("saleStatus", msg, false);
+        showToast(msg);
+        document.getElementById("saleQty").value = "1";
+        await loadDashboard();
+      } catch (err) {
+        setBox("saleStatus", "Error: " + err.message, true);
+        showToast(err.message, true);
+      }
+    });
+
+    async function undoSale(saleId) {
+      try {
+        const data = await apiFetch(`/api/sales/${saleId}`, { method: "DELETE" });
+        showToast(`Restored ${data.restored_qty} unit(s) back to batch stock.`);
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
