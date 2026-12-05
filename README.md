@@ -1,5 +1,4 @@
 ﻿# pharmacy-tracker
-# Pharmacy Tracker
 
 A lightweight **Smart Pharmacy & Medical Warehouse Expiry Tracker** built with Python, SQLite, and HTML. Designed for day-to-day pharmacy operations to monitor medicine inventory, flag upcoming expirations, and record daily sales without requiring a cloud subscription.
 
